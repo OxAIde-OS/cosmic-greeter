@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use clap_lex::RawArgs;
-use cosmic_greeter::{greeter, locker};
+use cosmic_greeter::greeter;
+#[cfg(not(target_os = "redox"))]
+use cosmic_greeter::locker;
 use std::error::Error;
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -28,6 +30,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
+    // Redox has no PAM, so no lock screen yet: this binary is only the greeter
+    #[cfg(target_os = "redox")]
+    return greeter::main();
+
+    #[cfg(not(target_os = "redox"))]
     match pwd::Passwd::current_user() {
         Some(current_user) => match current_user.name.as_str() {
             "cosmic-greeter" => greeter::main(),

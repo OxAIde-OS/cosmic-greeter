@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 pub mod greeter;
+#[cfg(not(target_os = "redox"))]
 pub mod locker;
 
 mod wayland;

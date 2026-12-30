@@ -13,9 +13,17 @@ fn run_as_user<F: FnOnce() -> T, T>(user: &pwd::Passwd, f: F) -> Result<T, io::E
     // Save root HOME
     let root_home_opt = env::var_os("HOME");
 
-    // Switch to user HOME
+    // Switch to user HOME (and the XDG dirs: `dirs` resolves the home of the real uid on Redox, still root)
+    let saved_xdg: Vec<(&str, Option<std::ffi::OsString>)> = ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"]
+        .into_iter()
+        .map(|k| (k, env::var_os(k)))
+        .collect();
     unsafe {
         env::set_var("HOME", &user.dir);
+        env::set_var("XDG_CONFIG_HOME", format!("{}/.config", user.dir));
+        env::set_var("XDG_DATA_HOME", format!("{}/.local/share", user.dir));
+        env::set_var("XDG_STATE_HOME", format!("{}/.local/state", user.dir));
+        env::set_var("XDG_CACHE_HOME", format!("{}/.cache", user.dir));
     }
 
     // Switch to user UID
@@ -28,6 +36,13 @@ fn run_as_user<F: FnOnce() -> T, T>(user: &pwd::Passwd, f: F) -> Result<T, io::E
     // Restore root UID
     if unsafe { libc::seteuid(0) } != 0 {
         panic!("failed to restore root user id")
+    }
+
+    for (k, v) in saved_xdg {
+        match v {
+            Some(v) => unsafe { env::set_var(k, v) },
+            None => unsafe { env::remove_var(k) },
+        }
     }
 
     // Restore root HOME
